@@ -8,60 +8,266 @@
   "bruteForceProtected": true,
   "ssoSessionIdleTimeout": 1800,
   "groups": [
-    { "name": "admin" },
-    { "name": "data-engineer" },
-    { "name": "analyst" },
-    { "name": "viewer" }
+    {
+      "name": "admin"
+    },
+    {
+      "name": "data-engineer"
+    },
+    {
+      "name": "analyst"
+    },
+    {
+      "name": "viewer"
+    }
   ],
   "users": [
-    { "username": "test-admin", "email": "test-admin@lakehouse.local", "firstName": "Test", "lastName": "Admin",
-      "enabled": true, "emailVerified": true, "realmRoles": ["default-roles-lakehouse"], "groups": ["/admin"],
-      "credentials": [{ "type": "password", "value": "${PW_ADMIN}", "temporary": false }] },
-    { "username": "test-engineer", "email": "test-engineer@lakehouse.local", "firstName": "Test", "lastName": "Engineer",
-      "enabled": true, "emailVerified": true, "realmRoles": ["default-roles-lakehouse"], "groups": ["/data-engineer"],
-      "credentials": [{ "type": "password", "value": "${PW_ENGINEER}", "temporary": false }] },
-    { "username": "test-analyst", "email": "test-analyst@lakehouse.local", "firstName": "Test", "lastName": "Analyst",
-      "enabled": true, "emailVerified": true, "realmRoles": ["default-roles-lakehouse"], "groups": ["/analyst"],
-      "credentials": [{ "type": "password", "value": "${PW_ANALYST}", "temporary": false }] },
-    { "username": "test-viewer", "email": "test-viewer@lakehouse.local", "firstName": "Test", "lastName": "Viewer",
-      "enabled": true, "emailVerified": true, "realmRoles": ["default-roles-lakehouse"], "groups": ["/viewer"],
-      "credentials": [{ "type": "password", "value": "${PW_VIEWER}", "temporary": false }] }
+    {
+      "username": "test-admin",
+      "email": "test-admin@lakehouse.local",
+      "firstName": "Test",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": [
+        "default-roles-lakehouse"
+      ],
+      "groups": [
+        "/admin"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${PW_ADMIN}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "test-engineer",
+      "email": "test-engineer@lakehouse.local",
+      "firstName": "Test",
+      "lastName": "Engineer",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": [
+        "default-roles-lakehouse"
+      ],
+      "groups": [
+        "/data-engineer"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${PW_ENGINEER}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "test-analyst",
+      "email": "test-analyst@lakehouse.local",
+      "firstName": "Test",
+      "lastName": "Analyst",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": [
+        "default-roles-lakehouse"
+      ],
+      "groups": [
+        "/analyst"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${PW_ANALYST}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "test-viewer",
+      "email": "test-viewer@lakehouse.local",
+      "firstName": "Test",
+      "lastName": "Viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "realmRoles": [
+        "default-roles-lakehouse"
+      ],
+      "groups": [
+        "/viewer"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${PW_VIEWER}",
+          "temporary": false
+        }
+      ]
+    }
   ],
   "clients": [
-    { "clientId": "argocd", "name": "Argo CD", "enabled": true, "publicClient": false,
-      "secret": "${SECRET_ARGOCD}", "standardFlowEnabled": true, "directAccessGrantsEnabled": false,
-      "redirectUris": ["https://argocd.lakehouse.localtest.me:8443/auth/callback"],
-      "webOrigins": ["https://argocd.lakehouse.localtest.me:8443"],
-      "protocolMappers": [{ "name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
-        "config": { "claim.name": "groups", "full.path": "false", "id.token.claim": "true", "access.token.claim": "true",
-                    "userinfo.token.claim": "true", "introspection.token.claim": "true" } }] },
-    { "clientId": "grafana", "name": "Grafana", "enabled": true, "publicClient": false,
-      "secret": "${SECRET_GRAFANA}", "standardFlowEnabled": true, "directAccessGrantsEnabled": false,
-      "redirectUris": ["https://grafana.lakehouse.localtest.me:8443/login/generic_oauth"],
-      "webOrigins": ["https://grafana.lakehouse.localtest.me:8443"],
-      "protocolMappers": [{ "name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
-        "config": { "claim.name": "groups", "full.path": "false", "id.token.claim": "true", "access.token.claim": "true",
-                    "userinfo.token.claim": "true", "introspection.token.claim": "true" } }] },
-    { "clientId": "airflow", "name": "Airflow", "enabled": true, "publicClient": false,
-      "secret": "${SECRET_AIRFLOW}", "standardFlowEnabled": true, "directAccessGrantsEnabled": false,
-      "redirectUris": ["https://airflow.lakehouse.localtest.me:8443/*"],
-      "webOrigins": ["https://airflow.lakehouse.localtest.me:8443"],
-      "protocolMappers": [{ "name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
-        "config": { "claim.name": "groups", "full.path": "false", "id.token.claim": "true", "access.token.claim": "true",
-                    "userinfo.token.claim": "true", "introspection.token.claim": "true" } }] },
-    { "clientId": "trino", "name": "Trino", "enabled": true, "publicClient": false,
-      "secret": "${SECRET_TRINO}", "standardFlowEnabled": true, "directAccessGrantsEnabled": false,
-      "redirectUris": ["https://trino.lakehouse.localtest.me:8443/oauth2/callback"],
-      "webOrigins": ["https://trino.lakehouse.localtest.me:8443"],
-      "protocolMappers": [{ "name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
-        "config": { "claim.name": "groups", "full.path": "false", "id.token.claim": "true", "access.token.claim": "true",
-                    "userinfo.token.claim": "true", "introspection.token.claim": "true" } }] },
-    { "clientId": "portal", "name": "Portal (gateway OIDC)", "enabled": true, "publicClient": false,
-      "secret": "${SECRET_PORTAL}", "standardFlowEnabled": true, "directAccessGrantsEnabled": false,
-      "redirectUris": ["https://portal.lakehouse.localtest.me:8443/oauth2/callback"],
-      "webOrigins": ["https://portal.lakehouse.localtest.me:8443"],
-      "protocolMappers": [{ "name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
-        "config": { "claim.name": "groups", "full.path": "false", "id.token.claim": "true", "access.token.claim": "true",
-                    "userinfo.token.claim": "true", "introspection.token.claim": "true" } }] }
+    {
+      "clientId": "argocd",
+      "name": "Argo CD",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${SECRET_ARGOCD}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://argocd.lakehouse.localtest.me:8443/auth/callback"
+      ],
+      "webOrigins": [
+        "https://argocd.lakehouse.localtest.me:8443"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "grafana",
+      "name": "Grafana",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${SECRET_GRAFANA}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://grafana.lakehouse.localtest.me:8443/login/generic_oauth"
+      ],
+      "webOrigins": [
+        "https://grafana.lakehouse.localtest.me:8443"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "airflow",
+      "name": "Airflow",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${SECRET_AIRFLOW}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://airflow.lakehouse.localtest.me:8443/*"
+      ],
+      "webOrigins": [
+        "https://airflow.lakehouse.localtest.me:8443"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "trino",
+      "name": "Trino",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${SECRET_TRINO}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://trino.lakehouse.localtest.me:8443/oauth2/callback"
+      ],
+      "webOrigins": [
+        "https://trino.lakehouse.localtest.me:8443"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "aud-trino",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "trino",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "portal",
+      "name": "Portal (gateway OIDC)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${SECRET_PORTAL}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "https://portal.lakehouse.localtest.me:8443/oauth2/callback"
+      ],
+      "webOrigins": [
+        "https://portal.lakehouse.localtest.me:8443"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
   ]
 }

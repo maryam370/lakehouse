@@ -19,10 +19,17 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: serving
+  # phase.ps1 scales Deployments; do not let selfHeal revert replica counts
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -45,7 +52,14 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: orchestration
+  # phase.ps1 scales Deployments; do not let selfHeal revert replica counts
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true

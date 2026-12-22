@@ -1,10 +1,11 @@
 # Secrets are NOT in Git. They are Kubernetes Secrets created by hand (Stage 7 moves them to Sealed Secrets):
 #   lh-airflow-fernet (fernet-key), lh-airflow-api-secret (api-secret-key), lh-airflow-jwt (jwt-secret),
-#   lh-airflow-metadata (connection), lh-airflow-git (GITSYNC_USERNAME/GITSYNC_PASSWORD)
+#   lh-airflow-metadata (connection), lh-airflow-git (GITSYNC_USERNAME/GITSYNC_PASSWORD),
+#   lh-airflow-oidc (clientSecret: Keycloak client "airflow")
+# ConfigMap lakehouse-ca (public CA certificate) is created by platform/install-stage4.ps1.
 fernetKeySecretName: lh-airflow-fernet
 apiSecretKeySecretName: lh-airflow-api-secret
 jwtSecretName: lh-airflow-jwt
-
 
 executor: KubernetesExecutor
 
@@ -23,6 +24,10 @@ statsd:
 data:
   metadataSecretName: lh-airflow-metadata
 
+config:
+  api:
+    base_url: https://airflow.lakehouse.localtest.me:8443   # public URL, used in OAuth redirects
+
 dags:
   gitSync:
     enabled: true
@@ -33,8 +38,50 @@ dags:
     period: 60s
     credentialsSecret: lh-airflow-git   # needed once the repo is private
 
+# No built-in admin/admin user: login is Keycloak only.
 createUserJob:
+  enabled: false
   useHelmHooks: false
 
 migrateDatabaseJob:
   useHelmHooks: false
+
+apiServer:
+  env:
+    - { name: FORWARDED_ALLOW_IPS, value: "*" }                 # trust Envoy's X-Forwarded-Proto (lab; restrict on a real cluster)
+    - { name: REQUESTS_CA_BUNDLE, value: /etc/lakehouse-ca/ca.crt }   # trust the local CA when calling Keycloak
+    - name: KEYCLOAK_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef: { name: lh-airflow-oidc, key: clientSecret }
+  extraVolumes:
+    - name: lakehouse-ca
+      configMap: { name: lakehouse-ca }
+  extraVolumeMounts:
+    - { name: lakehouse-ca, mountPath: /etc/lakehouse-ca, readOnly: true }
+  # Keycloak groups -> Airflow roles. Anyone else lands in FAB's default "Public" role (no permissions).
+  apiServerConfig: |
+    import os
+    from flask_appbuilder.security.manager import AUTH_OAUTH
+
+    AUTH_TYPE = AUTH_OAUTH
+    AUTH_USER_REGISTRATION = True
+    AUTH_ROLES_SYNC_AT_LOGIN = True
+    AUTH_ROLES_MAPPING = {
+        "admin": ["Admin"],
+        "data-engineer": ["Op"],
+    }
+    KC = "https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse"
+    OAUTH_PROVIDERS = [
+        {
+            "name": "keycloak",
+            "icon": "fa-key",
+            "token_key": "access_token",
+            "remote_app": {
+                "client_id": "airflow",
+                "client_secret": os.environ["KEYCLOAK_CLIENT_SECRET"],
+                "server_metadata_url": KC + "/.well-known/openid-configuration",
+                "api_base_url": KC + "/protocol/",
+                "client_kwargs": {"scope": "openid email profile"},
+            },
+        }
+    ]

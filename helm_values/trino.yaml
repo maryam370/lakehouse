@@ -11,11 +11,97 @@ coordinator:
       includeCoordinator: true
     query:
       maxMemoryPerNode: "512MB"
+  # Java must trust the local CA to call Keycloak (truststore is built by the init container below)
+  additionalJVMConfig:
+    - -Djavax.net.ssl.trustStore=/truststore/cacerts
+    - -Djavax.net.ssl.trustStorePassword=changeit
+  # Keycloak groups do NOT reach Trino by themselves (Trino OAuth2 has no groups claim setting),
+  # so a file group provider reads group.txt, generated from Keycloak by platform/sync-trino-groups.ps1.
+  additionalConfigFiles:
+    group-provider.properties: |
+      group-provider.name=file
+      file.group-file=/etc/trino-groups/group.txt
+      file.refresh-period=5s
+  additionalVolumes:
+    - { name: trino-groups, configMap: { name: trino-groups } }
+    - { name: lakehouse-ca, configMap: { name: lakehouse-ca } }
+    - { name: truststore, emptyDir: {} }
+  additionalVolumeMounts:
+    - { name: trino-groups, mountPath: /etc/trino-groups, readOnly: true }
+    - { name: truststore, mountPath: /truststore, readOnly: true }
+initContainers:
+  coordinator:
+    - name: build-truststore
+      image: trinodb/trino:484          # same image/version as the chart's appVersion
+      command:
+        - sh
+        - -c
+        - >-
+          JH=$(dirname $(dirname $(readlink -f $(command -v keytool))));
+          cp "$JH/lib/security/cacerts" /truststore/cacerts &&
+          chmod u+w /truststore/cacerts &&
+          keytool -importcert -noprompt -alias lakehouse-ca -file /etc/lakehouse-ca/ca.crt
+          -keystore /truststore/cacerts -storepass changeit
+      volumeMounts:
+        - { name: lakehouse-ca, mountPath: /etc/lakehouse-ca, readOnly: true }
+        - { name: truststore, mountPath: /truststore }
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { memory: 256Mi }
+env:
+  - name: TRINO_OIDC_SECRET
+    valueFrom: { secretKeyRef: { name: trino-oidc, key: clientSecret } }
+  - name: TRINO_SHARED_SECRET
+    valueFrom: { secretKeyRef: { name: trino-internal, key: sharedSecret } }
 envFrom:
   - secretRef:
       name: s3-credentials
   - secretRef:
       name: platform-db
+# TLS ends at the Envoy gateway; process-forwarded makes Trino treat X-Forwarded-Proto=https requests as secure.
+additionalConfigProperties:
+  - http-server.process-forwarded=true
+  - http-server.authentication.type=oauth2
+  - http-server.authentication.oauth2.issuer=https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse
+  - http-server.authentication.oauth2.client-id=trino
+  - http-server.authentication.oauth2.client-secret=${ENV:TRINO_OIDC_SECRET}
+  - http-server.authentication.oauth2.principal-field=preferred_username
+  - http-server.authentication.oauth2.scopes=openid
+  - web-ui.authentication.type=oauth2
+  - internal-communication.shared-secret=${ENV:TRINO_SHARED_SECRET}
+# Who may read what. First matching rule wins; anything not allowed is denied.
+accessControl:
+  type: configmap
+  refreshPeriod: 60s
+  configFile: rules.json
+  rules:
+    rules.json: |-
+      {
+        "catalogs": [
+          { "group": "admin",         "catalog": ".*",        "allow": "all" },
+          { "group": "data-engineer", "catalog": "lakehouse", "allow": "read-only" },
+          { "group": "analyst",       "catalog": "lakehouse", "allow": "read-only" }
+        ],
+        "schemas": [
+          { "group": "admin", "schema": ".*", "owner": true },
+          { "schema": ".*", "owner": false }
+        ],
+        "tables": [
+          { "group": "admin",
+            "privileges": ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"] },
+          { "group": "data-engineer", "catalog": "lakehouse", "schema": "bronze|silver|gold|ops",
+            "privileges": ["SELECT"] },
+          { "group": "analyst", "catalog": "lakehouse", "schema": "silver|gold",
+            "privileges": ["SELECT"] }
+        ],
+        "queries": [
+          { "group": "admin", "allow": ["execute", "view", "kill"] },
+          { "allow": ["execute"] }
+        ],
+        "system_information": [
+          { "group": "admin", "allow": ["read", "write"] }
+        ]
+      }
 catalogs:
   lakehouse: |
     connector.name=iceberg
