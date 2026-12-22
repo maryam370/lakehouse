@@ -1,0 +1,99 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+---
+# Resource limits for the Envoy proxy pod that Envoy Gateway creates per Gateway.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: lakehouse-proxy
+  namespace: platform
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 1
+        container:
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits:   { memory: 512Mi }
+      # ClusterIP: nothing needs a cloud load balancer locally; we reach it with kubectl port-forward
+      # (see forward.ps1). On a real server with a load balancer, change to LoadBalancer.
+      envoyService:
+        name: lakehouse-gateway     # stable name: CoreDNS and forward.ps1 rely on it
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: lakehouse
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: lakehouse-proxy
+    namespace: platform
+---
+# One wildcard certificate for every tool hostname.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lakehouse-wildcard
+  namespace: platform
+spec:
+  secretName: lakehouse-wildcard-tls
+  dnsNames:
+    - lakehouse.localtest.me
+    - "*.lakehouse.localtest.me"
+  duration: 2160h      # 90 days
+  renewBefore: 360h
+  issuerRef:
+    name: lakehouse-ca        # change to letsencrypt-* when you go public
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: lakehouse
+  namespace: platform
+spec:
+  gatewayClassName: lakehouse
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8080
+      allowedRoutes:
+        namespaces: { from: All }
+    - name: https
+      protocol: HTTPS
+      port: 8443
+      hostname: "*.lakehouse.localtest.me"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: lakehouse-wildcard-tls
+      allowedRoutes:
+        namespaces: { from: All }
+---
+# Redirect all plain HTTP to HTTPS.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-to-https
+  namespace: platform
+spec:
+  parentRefs:
+    - name: lakehouse
+      sectionName: http
+  hostnames: ["*.lakehouse.localtest.me"]
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+            port: 8443          # local setup uses 8443 (no admin rights needed); remove for a real :443 server

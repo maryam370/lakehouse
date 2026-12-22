@@ -1,0 +1,36 @@
+# Local CA chain: self-signed root -> CA certificate -> "lakehouse-ca" ClusterIssuer.
+# Browsers trust it only after you import platform-ca.crt (see Stage 1 steps).
+# To switch to Let's Encrypt later, see 11-issuer-letsencrypt.example.yaml
+# and change issuerRef in 20-gateway.yaml.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-bootstrap
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lakehouse-ca
+  namespace: cert-manager      # a CA ClusterIssuer reads its secret from this namespace
+spec:
+  isCA: true
+  commonName: lakehouse-local-ca
+  secretName: lakehouse-ca-secret
+  duration: 87600h             # 10 years
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: lakehouse-ca
+spec:
+  ca:
+    secretName: lakehouse-ca-secret

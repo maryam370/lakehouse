@@ -1,0 +1,21 @@
+# EXAMPLE ONLY - not applied in Stage 1, UNTESTED.
+# Needs a real public domain. A wildcard cert (*.yourdomain) requires DNS-01,
+# which needs a DNS provider solver; HTTP-01 works only per-hostname.
+# Start with the staging server to avoid rate limits.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    email: CHANGE_ME@example.com
+    privateKeySecretRef:
+      name: letsencrypt-staging-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - name: lakehouse
+                namespace: platform
+                kind: Gateway

@@ -11,3 +11,6 @@ tofu/*.tfstate.*
 # Logs and editor files
 *.log
 .vscode/
+# Local CA exported for Windows trust (Stage 1)
+platform-ca.crt
+platform/.local/

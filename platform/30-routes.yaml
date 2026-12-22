@@ -1,0 +1,34 @@
+# One HTTPRoute per tool, in the tool's own namespace (no ReferenceGrant needed).
+# Service names/ports: grafana (k8s/50-grafana.yaml), trino and airflow-api-server
+# (chart templates at the pinned versions), argocd-server (needs server.insecure, see tofu/main.tf).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: grafana, namespace: serving }
+spec:
+  parentRefs: [{ name: lakehouse, namespace: platform, sectionName: https }]
+  hostnames: [grafana.lakehouse.localtest.me]
+  rules: [{ backendRefs: [{ name: grafana, port: 3000 }] }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: trino, namespace: serving }
+spec:
+  parentRefs: [{ name: lakehouse, namespace: platform, sectionName: https }]
+  hostnames: [trino.lakehouse.localtest.me]
+  rules: [{ backendRefs: [{ name: trino, port: 8080 }] }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: airflow, namespace: orchestration }
+spec:
+  parentRefs: [{ name: lakehouse, namespace: platform, sectionName: https }]
+  hostnames: [airflow.lakehouse.localtest.me]
+  rules: [{ backendRefs: [{ name: airflow-api-server, port: 8080 }] }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: argocd, namespace: argocd }
+spec:
+  parentRefs: [{ name: lakehouse, namespace: platform, sectionName: https }]
+  hostnames: [argocd.lakehouse.localtest.me]
+  rules: [{ backendRefs: [{ name: argocd-server, port: 80 }] }]

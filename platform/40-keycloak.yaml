@@ -1,0 +1,133 @@
+# Stage 2: Keycloak 26.8.4 + its own Postgres, in namespace "identity".
+# Secrets are NOT here: created by platform/install-stage2.ps1 (keycloak-db, keycloak-admin, keycloak-realm-secrets).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: identity
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-db
+  namespace: identity
+spec:
+  selector: { app: keycloak-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: keycloak-db
+  namespace: identity
+spec:
+  serviceName: keycloak-db
+  replicas: 1
+  selector:
+    matchLabels: { app: keycloak-db }
+  template:
+    metadata:
+      labels: { app: keycloak-db }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:16
+          env:
+            - { name: POSTGRES_DB, value: keycloak }
+            - { name: POSTGRES_USER, value: keycloak }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: keycloak-db, key: POSTGRES_PASSWORD } }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+          ports: [{ containerPort: 5432 }]
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { memory: 256Mi }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "keycloak", "-d", "keycloak"] }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: identity
+spec:
+  selector: { app: keycloak }
+  ports:
+    - { name: http, port: 8080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: identity
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: keycloak }
+  template:
+    metadata:
+      labels: { app: keycloak }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: keycloak
+          image: quay.io/keycloak/keycloak:26.8.4
+          # Not --optimized: stock image auto-builds at first start (slow, ~1-2 min, extra RAM).
+          args: ["start", "--import-realm"]
+          env:
+            - { name: KC_HOSTNAME, value: "https://keycloak.lakehouse.localtest.me:8443" }
+            - { name: KC_HTTP_ENABLED, value: "true" }          # TLS ends at the gateway
+            - { name: KC_PROXY_HEADERS, value: xforwarded }     # Envoy sets X-Forwarded-*
+            - { name: KC_HEALTH_ENABLED, value: "true" }        # served on :9000
+            - { name: KC_DB, value: postgres }
+            - { name: KC_DB_URL_HOST, value: keycloak-db }
+            - { name: KC_DB_URL_DATABASE, value: keycloak }
+            - { name: KC_DB_USERNAME, value: keycloak }
+            - name: KC_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: keycloak-db, key: POSTGRES_PASSWORD } }
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom: { secretKeyRef: { name: keycloak-admin, key: KC_BOOTSTRAP_ADMIN_USERNAME } }
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: keycloak-admin, key: KC_BOOTSTRAP_ADMIN_PASSWORD } }
+          envFrom:
+            # Values for the ${PLACEHOLDERS} in realm-lakehouse.json (client secrets, test-user passwords)
+            - secretRef: { name: keycloak-realm-secrets }
+          ports:
+            - { name: http, containerPort: 8080 }
+            - { name: mgmt, containerPort: 9000 }
+          resources:
+            requests: { cpu: 200m, memory: 768Mi }
+            limits:   { memory: 1536Mi }
+          startupProbe:
+            httpGet: { path: /health/ready, port: 9000 }
+            periodSeconds: 5
+            failureThreshold: 60       # up to 5 min for the first build+import
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 9000 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health/live, port: 9000 }
+            periodSeconds: 20
+            failureThreshold: 6
+          volumeMounts:
+            - { name: realm, mountPath: /opt/keycloak/data/import, readOnly: true }
+      volumes:
+        - name: realm
+          configMap: { name: keycloak-realm }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: keycloak, namespace: identity }
+spec:
+  parentRefs: [{ name: lakehouse, namespace: platform, sectionName: https }]
+  hostnames: [keycloak.lakehouse.localtest.me]
+  rules: [{ backendRefs: [{ name: keycloak, port: 8080 }] }]
