@@ -1,0 +1,35 @@
+# Grafana data sources for the Pipeline health dashboard. Secrets come from environment variables
+# (Kubernetes Secrets grafana-trino-oidc and grafana-airflow-db); the CA is a mounted public certificate.
+apiVersion: 1
+datasources:
+  # Trino as a service account (OAuth client credentials against Keycloak), not as the signed-in user.
+  # Trino's rules (helm_values/trino.yaml, group pipeline-monitor) allow it to SELECT in lakehouse only.
+  - name: Trino (lakehouse)
+    uid: trino-lakehouse
+    type: trino-datasource
+    access: proxy
+    url: https://trino.lakehouse.localtest.me:8443
+    # The plugin's Trino session user must equal the token's principal; "basic auth user without a password"
+    # sets exactly that (per the plugin README).
+    basicAuth: true
+    basicAuthUser: service-account-grafana-trino
+    jsonData:
+      tlsAuthWithCACert: true
+      tokenUrl: http://keycloak.identity.svc.cluster.local:8080/realms/lakehouse/protocol/openid-connect/token
+      clientId: grafana-trino
+    secureJsonData:
+      tlsCACert: $__file{/etc/lakehouse-ca/ca.crt}
+      clientSecret: $TRINO_SVC_CLIENT_SECRET
+  # Airflow's own metadata database, read-only role grafana_ro (SELECT on dag_run, task_instance, dag only).
+  - name: Airflow metadata (read-only)
+    uid: airflow-db
+    type: postgres
+    access: proxy
+    url: platform-db.lakehouse.svc.cluster.local:5432
+    user: grafana_ro
+    jsonData:
+      database: airflow
+      sslmode: disable
+      postgresVersion: 1600
+    secureJsonData:
+      password: $AIRFLOW_DB_RO_PASSWORD

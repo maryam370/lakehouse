@@ -1,0 +1,250 @@
+{
+  "uid": "lakehouse-pipeline-health",
+  "title": "Pipeline health",
+  "tags": [
+    "lakehouse"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "About",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Pipeline health.** DAG results come from Airflow's metadata database; row counts and rejects come from Trino (service account `grafana-trino`). The verify_silver PASS/FAIL history needs Prometheus and Loki (Stage 6b)."
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Last lakehouse_pipeline run",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airflow-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "airflow-db"
+          },
+          "rawSql": "SELECT state FROM dag_run WHERE dag_id='lakehouse_pipeline' ORDER BY start_date DESC LIMIT 1",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "success": {
+                  "color": "green",
+                  "text": "success",
+                  "index": 0
+                },
+                "failed": {
+                  "color": "red",
+                  "text": "failed",
+                  "index": 1
+                },
+                "running": {
+                  "color": "blue",
+                  "text": "running",
+                  "index": 2
+                },
+                "queued": {
+                  "color": "yellow",
+                  "text": "queued",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "value",
+        "colorMode": "background",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^state$/",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "barchart",
+      "title": "Runs in the last 24 h, by state",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airflow-db"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 3,
+        "w": 8,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "airflow-db"
+          },
+          "rawSql": "SELECT state, count(*) AS runs FROM dag_run WHERE dag_id='lakehouse_pipeline' AND start_date > now() - interval '24 hours' GROUP BY state ORDER BY state",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "xField": "state",
+        "orientation": "auto",
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Run duration (minutes)",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airflow-db"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 3,
+        "w": 10,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "airflow-db"
+          },
+          "rawSql": "SELECT start_date AS time, extract(epoch FROM (end_date - start_date))/60 AS minutes FROM dag_run WHERE dag_id='lakehouse_pipeline' AND end_date IS NOT NULL AND $__timeFilter(start_date) ORDER BY 1",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Failed tasks (last 24 h)",
+      "datasource": {
+        "type": "postgres",
+        "uid": "airflow-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "airflow-db"
+          },
+          "rawSql": "SELECT dag_id, task_id, state, start_date FROM task_instance WHERE state IN ('failed','upstream_failed') AND start_date > now() - interval '24 hours' ORDER BY start_date DESC LIMIT 20",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Row counts by layer",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT 'bronze' AS layer, 'cdc_raw' AS tbl, count(*) AS row_count FROM lakehouse.bronze.cdc_raw UNION ALL SELECT 'silver','customers',count(*) FROM lakehouse.silver.customers UNION ALL SELECT 'silver','products',count(*) FROM lakehouse.silver.products UNION ALL SELECT 'silver','orders',count(*) FROM lakehouse.silver.orders UNION ALL SELECT 'gold','daily_sales',count(*) FROM lakehouse.gold.daily_sales UNION ALL SELECT 'gold','sales_by_category',count(*) FROM lakehouse.gold.sales_by_category UNION ALL SELECT 'gold','customer_value',count(*) FROM lakehouse.gold.customer_value",
+          "format": 1
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Rejected rows (ops.rejects)",
+      "datasource": {
+        "type": "trino-datasource",
+        "uid": "trino-lakehouse"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 13,
+        "w": 10,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "trino-datasource",
+            "uid": "trino-lakehouse"
+          },
+          "rawSQL": "SELECT table_name, count(*) AS rejects FROM lakehouse.ops.rejects GROUP BY table_name ORDER BY table_name",
+          "format": 1
+        }
+      ]
+    }
+  ]
+}

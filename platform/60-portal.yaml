@@ -1,0 +1,148 @@
+# Stage 5a: portal (Homer v26.12.3, static link page) protected by Envoy Gateway OIDC against Keycloak.
+# Everything in namespace "platform". The OIDC client secret is NOT here: Secret portal-oidc is created by
+# platform/install-stage5.ps1 (key "client-secret").
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-config
+  namespace: platform
+data:
+  config.yml: |
+    title: "Lakehouse"
+    subtitle: "One login for the whole platform"
+    header: true
+    footer: false
+    links:
+      - name: "Sign out"
+        icon: "fas fa-sign-out-alt"
+        url: "/logout"
+    services:
+      - name: "Everyone"
+        icon: "fas fa-users"
+        items:
+          - name: "Grafana"
+            subtitle: "Dashboards and pipeline health"
+            icon: "fas fa-chart-line"
+            tag: "all roles"
+            tagstyle: "is-success"
+            url: "https://grafana.lakehouse.localtest.me:8443"
+          - name: "My account"
+            subtitle: "Your profile and sign-in details"
+            icon: "fas fa-user-circle"
+            tag: "all roles"
+            tagstyle: "is-success"
+            url: "https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse/account"
+      - name: "Data"
+        icon: "fas fa-database"
+        items:
+          - name: "Trino"
+            subtitle: "SQL on bronze, silver, gold (analysts: silver and gold only)"
+            icon: "fas fa-terminal"
+            tag: "admin / data-engineer / analyst"
+            tagstyle: "is-info"
+            url: "https://trino.lakehouse.localtest.me:8443/ui/"
+          - name: "Airflow"
+            subtitle: "Pipeline runs and DAGs"
+            icon: "fas fa-wind"
+            tag: "admin / data-engineer"
+            tagstyle: "is-info"
+            url: "https://airflow.lakehouse.localtest.me:8443"
+      - name: "Platform administration"
+        icon: "fas fa-tools"
+        items:
+          - name: "Argo CD"
+            subtitle: "GitOps deployments"
+            icon: "fas fa-code-branch"
+            tag: "admin"
+            tagstyle: "is-danger"
+            url: "https://argocd.lakehouse.localtest.me:8443"
+          - name: "Keycloak admin"
+            subtitle: "Users, groups, clients"
+            icon: "fas fa-key"
+            tag: "admin"
+            tagstyle: "is-danger"
+            url: "https://keycloak.lakehouse.localtest.me:8443/admin"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+  namespace: platform
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: portal }
+  template:
+    metadata:
+      labels: { app: portal }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: homer
+          image: b4bz/homer:v26.12.3
+          env:
+            - { name: INIT_ASSETS, value: "0" }     # config comes from the ConfigMap, do not write example files
+          ports:
+            - { name: http, containerPort: 8080 }
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { memory: 64Mi }
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            periodSeconds: 10
+          volumeMounts:
+            - { name: config, mountPath: /www/assets/config.yml, subPath: config.yml, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: portal-config }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal
+  namespace: platform
+spec:
+  selector: { app: portal }
+  ports:
+    - { name: http, port: 8080, targetPort: 8080 }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: portal
+  namespace: platform
+spec:
+  parentRefs: [{ name: lakehouse, namespace: platform, sectionName: https }]
+  hostnames: [portal.lakehouse.localtest.me]
+  rules: [{ backendRefs: [{ name: portal, port: 8080 }] }]
+---
+# Gateway-level login: unauthenticated visitors are sent to Keycloak; /oauth2/callback and /logout are handled by Envoy.
+# Endpoints are given explicitly so Envoy Gateway does not need to fetch Keycloak's discovery document
+# over HTTPS (it would not trust the local CA). The token call stays inside the cluster (plain HTTP to the
+# Keycloak Service); the browser-facing endpoints use the public HTTPS address.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: portal-oidc
+  namespace: platform
+spec:
+  targetRefs:
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: portal }
+  oidc:
+    provider:
+      issuer: "https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse"
+      authorizationEndpoint: "https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse/protocol/openid-connect/auth"
+      tokenEndpoint: "http://keycloak.identity.svc.cluster.local:8080/realms/lakehouse/protocol/openid-connect/token"
+      endSessionEndpoint: "https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse/protocol/openid-connect/logout"
+    clientID: portal
+    clientSecret:
+      name: portal-oidc
+    redirectURL: "https://portal.lakehouse.localtest.me:8443/oauth2/callback"
+    logoutPath: /logout
+    scopes: [openid, profile, email]
+    cookieNames:
+      suffix: portal

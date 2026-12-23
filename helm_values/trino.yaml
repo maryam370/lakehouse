@@ -82,7 +82,8 @@ accessControl:
         "catalogs": [
           { "group": "admin",         "catalog": ".*",        "allow": "all" },
           { "group": "data-engineer", "catalog": "lakehouse", "allow": "read-only" },
-          { "group": "analyst",       "catalog": "lakehouse", "allow": "read-only" }
+          { "group": "analyst",       "catalog": "lakehouse", "allow": "read-only" },
+          { "group": "pipeline-monitor", "catalog": "lakehouse", "allow": "read-only" }
         ],
         "schemas": [
           { "group": "admin", "schema": ".*", "owner": true },
@@ -94,6 +95,8 @@ accessControl:
           { "group": "data-engineer", "catalog": "lakehouse", "schema": "bronze|silver|gold|ops",
             "privileges": ["SELECT"] },
           { "group": "analyst", "catalog": "lakehouse", "schema": "silver|gold",
+            "privileges": ["SELECT"] },
+          { "group": "pipeline-monitor", "catalog": "lakehouse", "schema": "bronze|silver|gold|ops",
             "privileges": ["SELECT"] }
         ],
         "queries": [
