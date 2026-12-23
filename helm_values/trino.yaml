@@ -70,6 +70,8 @@ additionalConfigProperties:
   - web-ui.authentication.type=oauth2
   - internal-communication.shared-secret=${ENV:TRINO_SHARED_SECRET}
 # Who may read what. First matching rule wins; anything not allowed is denied.
+# No "system_information" section on purpose: that rule type has no "group" field (only user/role),
+# and with no rules Trino denies system information to everyone. Prometheus gets a service user in Stage 6.
 accessControl:
   type: configmap
   refreshPeriod: 60s
@@ -97,9 +99,6 @@ accessControl:
         "queries": [
           { "group": "admin", "allow": ["execute", "view", "kill"] },
           { "allow": ["execute"] }
-        ],
-        "system_information": [
-          { "group": "admin", "allow": ["read", "write"] }
         ]
       }
 catalogs:
