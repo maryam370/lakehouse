@@ -136,7 +136,10 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://argocd.lakehouse.localtest.me:8443##https://argocd.lakehouse.localtest.me:8443/*"
+      }
     },
     {
       "clientId": "grafana",
@@ -166,7 +169,10 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://grafana.lakehouse.localtest.me:8443##https://grafana.lakehouse.localtest.me:8443/*"
+      }
     },
     {
       "clientId": "airflow",
@@ -196,7 +202,10 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://airflow.lakehouse.localtest.me:8443##https://airflow.lakehouse.localtest.me:8443/*"
+      }
     },
     {
       "clientId": "trino",
@@ -237,7 +246,10 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://trino.lakehouse.localtest.me:8443##https://trino.lakehouse.localtest.me:8443/*"
+      }
     },
     {
       "clientId": "portal",
@@ -267,7 +279,10 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "https://portal.lakehouse.localtest.me:8443##https://portal.lakehouse.localtest.me:8443/*"
+      }
     }
   ]
 }

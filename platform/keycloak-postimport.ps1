@@ -21,3 +21,19 @@ if (@($c.webOrigins) -notcontains '+') {
     -Uri "$base/admin/realms/lakehouse/clients/$($c.id)" -Body ($c | ConvertTo-Json -Depth 10) | Out-Null
   Write-Host "account-console AFTER: webOrigins=[+]"
 } else { Write-Host 'already set, nothing to do' }
+
+# Logout fix: Keycloak only honours post_logout_redirect_uri if it is registered on the client.
+# Without it (and without each tool sending users to Keycloak's logout endpoint) the Keycloak SSO session
+# survives a tool logout and "Sign in" silently logs the same user in again. Idempotent.
+foreach ($id in 'argocd', 'grafana', 'airflow', 'trino', 'portal') {
+  $cl = @(Invoke-RestMethod -Headers $h -Uri "$base/admin/realms/lakehouse/clients?clientId=$id")[0]
+  $b = "https://$id.lakehouse.localtest.me:8443"
+  $want = "$b##$b/*"
+  $cur = $cl.attributes.'post.logout.redirect.uris'
+  if ($cur -eq $want) { Write-Host "${id}: post-logout URIs already set"; continue }
+  if (-not $cl.attributes) { $cl | Add-Member -NotePropertyName attributes -NotePropertyValue ([pscustomobject]@{}) }
+  $cl.attributes | Add-Member -NotePropertyName 'post.logout.redirect.uris' -NotePropertyValue $want -Force
+  Invoke-RestMethod -Method Put -Headers $h -ContentType 'application/json' `
+    -Uri "$base/admin/realms/lakehouse/clients/$($cl.id)" -Body ($cl | ConvertTo-Json -Depth 10) | Out-Null
+  Write-Host "${id}: post-logout URIs set to $want"
+}

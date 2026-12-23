@@ -33,6 +33,8 @@ locals {
     # created by platform/install-stage3.ps1. Never in Git.
     "clientSecret: $argocd-oidc:clientSecret",
     "requestedScopes: [openid, profile, email]",
+    # Logout also ends the Keycloak SSO session; {{token}} and {{logoutRedirectURL}} are filled in by Argo CD.
+    "logoutURL: https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse/protocol/openid-connect/logout?id_token_hint={{token}}&post_logout_redirect_uri={{logoutRedirectURL}}",
     "rootCA: |",
   ], [for l in split("\n", local.ca_pem) : "  ${l}"]))
 }

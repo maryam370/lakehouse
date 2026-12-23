@@ -71,6 +71,11 @@ apiServer:
         "data-engineer": ["Op"],
     }
     KC = "https://keycloak.lakehouse.localtest.me:8443/realms/lakehouse"
+    # After Airflow's own logout, end the Keycloak SSO session too and come back to Airflow.
+    LOGOUT_REDIRECT_URL = (
+        KC + "/protocol/openid-connect/logout?client_id=airflow"
+        "&post_logout_redirect_uri=https%3A%2F%2Fairflow.lakehouse.localtest.me%3A8443%2F"
+    )
     OAUTH_PROVIDERS = [
         {
             "name": "keycloak",
