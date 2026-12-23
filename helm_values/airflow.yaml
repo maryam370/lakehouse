@@ -36,7 +36,7 @@ dags:
     ref: master
     subPath: airflow/dags
     period: 60s
-    credentialsSecret: lh-airflow-git   # needed once the repo is private
+    # credentialsSecret: lh-airflow-git   # enable ONLY when the GitHub repo is private (secret keys: GITSYNC_USERNAME/GITSYNC_PASSWORD)
 
 # No built-in admin/admin user: login is Keycloak only.
 createUserJob:
