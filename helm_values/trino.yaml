@@ -67,6 +67,9 @@ additionalConfigProperties:
   - http-server.authentication.oauth2.client-secret=${ENV:TRINO_OIDC_SECRET}
   - http-server.authentication.oauth2.principal-field=preferred_username
   - http-server.authentication.oauth2.scopes=openid
+  # Keycloak issues JWTs: validate them locally. Its userinfo endpoint rejects service-account tokens
+  # (insufficient_scope, no openid scope), which broke Grafana's client-credentials login.
+  - http-server.authentication.oauth2.oidc.use-userinfo-endpoint=false
   - web-ui.authentication.type=oauth2
   - internal-communication.shared-secret=${ENV:TRINO_SHARED_SECRET}
 # Who may read what. First matching rule wins; anything not allowed is denied.
